@@ -1,0 +1,94 @@
+﻿EVALUATE
+VAR nonusa = 
+    COUNTROWS(
+        FILTER(
+            'Sales',
+            ('Sales'[Country]="USA")
+        )
+    )
+RETURN
+    { "美國銷售", nonusa }
+    
+
+//------------------------------------------------
+
+//    
+//查詢美國&法國訂單數
+//寫法1
+EVALUATE
+	ROW("美國法國訂單數" , COUNTROWS(
+		FILTER(Sales,
+			Sales[Country] IN{"USA","France"}
+		
+		)
+	)
+)
+
+//------------------------------------------------
+
+//寫法2
+EVALUATE
+{ 
+    "美國法國訂單數", COUNTROWS(FILTER(Sales, Sales[Country] IN {"USA","France"})) 
+}
+//------------------------------------------------
+
+
+EVALUATE
+ADDCOLUMNS(
+	Sales, "國家中文",
+	SWITCH( Sales[Country],
+			"USA" ,"美國",
+			"France" , "法國",
+			"Germany" , "德國",
+			"其他") 
+	)
+//------------------------------------------------
+
+EVALUATE
+ADDCOLUMNS(
+    Sales, 
+    "銷售等級",
+    SWITCH( 
+        TRUE(),  -- 注意：TRUE 括號要立即閉合
+        Sales[Quantity] * Sales[Price per item] - Sales[Sales plan] >= 200, "A",
+        Sales[Quantity] * Sales[Price per item] - Sales[Sales plan] < 200, "B"
+    ) -- 這是 SWITCH 的結束
+) -- 這是 ADDCOLUMNS 的結束
+
+//------------------------------------------------
+
+EVALUATE
+VAR TotalSales = CALCULATE(SUM(Sales[Sales fact])) //所有實際銷售欄位加總
+RETURN
+    ADDCOLUMNS(
+        SUMMARIZE(ALL(Sales), Sales[Country]),
+        
+        "各國營收占比", FORMAT(DIVIDE(CALCULATE(SUM(Sales[Sales fact])), TotalSales), "Percent")     
+        
+    )
+
+//-------------------------------------
+//顯示每筆資料對該國及全球占比
+EVALUATE
+VAR GlobalTotal = CALCULATE(SUM(Sales[Sales fact]), ALL(Sales)) -- 全表總銷售
+RETURN
+    ADDCOLUMNS(
+        Sales,
+        "國家營收占比", 
+            FORMAT(
+                DIVIDE(
+                    Sales[Sales fact], 
+                    CALCULATE(SUM(Sales[Sales fact]), ALLEXCEPT(Sales, Sales[Country])) -- 這裡才是關鍵
+                ), 
+                "0.000%" //顯示到小數點後3位
+            ),
+        "全球營收占比",
+            FORMAT(
+                DIVIDE(Sales[Sales fact], GlobalTotal), 
+                "0.000%"
+            )
+    )
+
+
+
